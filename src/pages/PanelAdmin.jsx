@@ -62,6 +62,7 @@ const documentoClienteOrden = (orden) => {
 export default function PanelAdmin({ perfil, onCerrarSesion }) {
   const [ordenes, setOrdenes] = useState([]);
   const [ordenEditar, setOrdenEditar] = useState(null);
+  const [clienteParaEditar, setClienteParaEditar] = useState(null);
   const [mensajeOrdenActualizada, setMensajeOrdenActualizada] = useState(null);
   const [busquedaOrdenForm, setBusquedaOrdenForm] = useState(BUSQUEDA_ORDEN_INICIAL);
   const [criteriosBusquedaOrden, setCriteriosBusquedaOrden] = useState(BUSQUEDA_ORDEN_INICIAL);
@@ -327,6 +328,11 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
     recargarOrdenes();
   };
 
+  const handleClienteActualizado = () => {
+    setClienteParaEditar(null);
+    recargarOrdenes();
+  };
+
   const handleOrdenActualizada = (orden) => {
     if (!orden) return;
     const codigo = orden.codigo_seguimiento || `#${orden.id.slice(0, 8)}`;
@@ -337,8 +343,15 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
 
   const editarOrden = (orden) => {
     setMensajeOrdenActualizada(null);
+    setClienteParaEditar(null);
     setOrdenEditar(orden);
     setOrdenExpandidaId(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const editarCliente = (cliente) => {
+    setOrdenEditar(null);
+    setClienteParaEditar(cliente);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -765,11 +778,13 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
             </div>
           )}
           <NuevaOrdenForm
-            key={ordenEditar?.id || 'nueva-orden'}
+            key={`${ordenEditar?.id || 'nueva-orden'}-${clienteParaEditar?.id || 'sin-cliente-edit'}`}
             ordenEditar={ordenEditar}
+            clienteParaEditar={clienteParaEditar}
             onOrdenCreada={handleOrdenCreada}
             onOrdenActualizada={handleOrdenActualizada}
-            onClienteActualizado={handleOrdenCreada}
+            onClienteActualizado={handleClienteActualizado}
+            onCancelarEdicionCliente={() => setClienteParaEditar(null)}
             onCancelarEdicion={() => setOrdenEditar(null)}
           />
         </section>
@@ -963,6 +978,17 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
                             </select>
                           </td>
                           <td className="order-actions">
+                            {fichaCliente?.id && (
+                              <button
+                                className="button button-edit"
+                                onClick={() => editarCliente(fichaCliente)}
+                                type="button"
+                                aria-label={`Editar ficha de ${nombreCliente}`}
+                              >
+                                <Pencil size={15} />
+                                <span>Editar cliente</span>
+                              </button>
+                            )}
                             <button
                               className="button button-edit"
                               onClick={() => editarOrden(orden)}

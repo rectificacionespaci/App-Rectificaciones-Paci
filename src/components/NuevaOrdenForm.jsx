@@ -52,6 +52,12 @@ const nombreCliente = (cliente) =>
 
 const normalizarEmail = (email) => (email || '').trim().toLowerCase();
 
+const formDesdeCliente = (cliente) => ({
+  ...CLIENTE_INICIAL,
+  ...cliente,
+  usuario_id: cliente?.usuario_id || '',
+});
+
 const documentoCliente = (cliente) =>
   cliente?.tipo_cliente === 'empresa'
     ? cliente.cuit && `CUIT ${cliente.cuit}`
@@ -94,24 +100,36 @@ const formDesdeOrden = (orden) =>
 
 export default function NuevaOrdenForm({
   ordenEditar,
+  clienteParaEditar,
   onOrdenCreada,
   onOrdenActualizada,
   onClienteActualizado,
+  onCancelarEdicionCliente,
   onCancelarEdicion,
 }) {
   const [form, setForm] = useState(() => formDesdeOrden(ordenEditar));
   const [busquedaCliente, setBusquedaCliente] = useState(() =>
-    ordenEditar?.cliente_ficha ? nombreCliente(ordenEditar.cliente_ficha) : '',
+    clienteParaEditar
+      ? nombreCliente(clienteParaEditar)
+      : ordenEditar?.cliente_ficha
+        ? nombreCliente(ordenEditar.cliente_ficha)
+        : '',
   );
   const [clienteSeleccionado, setClienteSeleccionado] = useState(
-    () => ordenEditar?.cliente_ficha || null,
+    () => clienteParaEditar || ordenEditar?.cliente_ficha || null,
   );
   const [clientesEncontrados, setClientesEncontrados] = useState([]);
   const [cuentasCliente, setCuentasCliente] = useState([]);
   const [usuariosVinculados, setUsuariosVinculados] = useState([]);
-  const [clienteForm, setClienteForm] = useState(CLIENTE_INICIAL);
-  const [clienteEditandoId, setClienteEditandoId] = useState(null);
-  const [mostrarFormularioCliente, setMostrarFormularioCliente] = useState(false);
+  const [clienteForm, setClienteForm] = useState(() =>
+    clienteParaEditar ? formDesdeCliente(clienteParaEditar) : CLIENTE_INICIAL,
+  );
+  const [clienteEditandoId, setClienteEditandoId] = useState(
+    () => clienteParaEditar?.id || null,
+  );
+  const [mostrarFormularioCliente, setMostrarFormularioCliente] = useState(
+    () => Boolean(clienteParaEditar),
+  );
   const [buscandoClientes, setBuscandoClientes] = useState(false);
   const [guardandoCliente, setGuardandoCliente] = useState(false);
   const [errorClientes, setErrorClientes] = useState(null);
@@ -229,11 +247,7 @@ export default function NuevaOrdenForm({
   const abrirEdicionCliente = () => {
     if (!clienteSeleccionado) return;
     setClienteEditandoId(clienteSeleccionado.id);
-    setClienteForm({
-      ...CLIENTE_INICIAL,
-      ...clienteSeleccionado,
-      usuario_id: clienteSeleccionado.usuario_id || '',
-    });
+    setClienteForm(formDesdeCliente(clienteSeleccionado));
     setMostrarFormularioCliente(true);
     setMensaje(null);
   };
@@ -375,6 +389,9 @@ export default function NuevaOrdenForm({
     setMostrarFormularioCliente(false);
     setClienteEditandoId(null);
     setClienteForm(CLIENTE_INICIAL);
+    if (typeof onCancelarEdicionCliente === 'function') {
+      onCancelarEdicionCliente();
+    }
   };
 
   const handleSubmit = async (e) => {
