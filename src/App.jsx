@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
 import Login from './components/Login';
-import PanelAdmin from './pages/PanelAdmin';
 import PanelCliente from './pages/PanelCliente';
+
+const PanelAdmin = lazy(() => import('./pages/PanelAdmin'));
+
+const esEnlaceDeRecuperacion = () => {
+  const hashParams = new URLSearchParams(window.location.hash.slice(1));
+  const searchParams = new URLSearchParams(window.location.search);
+  return hashParams.get('type') === 'recovery' || searchParams.get('type') === 'recovery';
+};
 
 export default function App() {
   const [session, setSession] = useState(null);
   const [perfil, setPerfil] = useState(null);
   const [cargando, setCargando] = useState(true);
+  const [recuperacionEnCurso, setRecuperacionEnCurso] = useState(esEnlaceDeRecuperacion);
 
   const cargarPerfil = useCallback(async (userId) => {
     setCargando(true);
@@ -27,8 +35,10 @@ export default function App() {
       else setCargando(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
+      if (event === 'PASSWORD_RECOVERY') setRecuperacionEnCurso(true);
+      if (event === 'SIGNED_OUT') setRecuperacionEnCurso(false);
       if (session) cargarPerfil(session.user.id);
       else {
         setPerfil(null);
@@ -38,6 +48,15 @@ export default function App() {
 
     return () => subscription.unsubscribe();
   }, [cargarPerfil]);
+
+  if (recuperacionEnCurso) {
+    return (
+      <Login
+        esRecuperacion
+        onRecuperacionFinalizada={() => setRecuperacionEnCurso(false)}
+      />
+    );
+  }
 
   if (cargando) {
     return (
@@ -73,5 +92,17 @@ export default function App() {
     return <PanelCliente perfil={perfil} />;
   }
 
-  return <PanelAdmin perfil={perfil} />;
+  return (
+    <Suspense
+      fallback={
+        <main className="loading-screen">
+          <img src="/taller-paci-logo.png" alt="" className="loading-logo" />
+          <span className="loading-spinner" aria-hidden="true" />
+          <p>Preparando el panel...</p>
+        </main>
+      }
+    >
+      <PanelAdmin perfil={perfil} />
+    </Suspense>
+  );
 }

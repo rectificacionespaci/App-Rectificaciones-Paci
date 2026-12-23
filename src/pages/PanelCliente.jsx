@@ -9,7 +9,6 @@ import {
   Camera,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import SolicitudClienteForm from '../components/SolicitudClienteForm';
 
 const ESTADOS = [
   { value: 'ingresado', label: 'Ingresado', descripcion: 'Recibimos tu motor.' },
@@ -148,11 +147,6 @@ export default function PanelCliente({ perfil }) {
     };
   });
 
-  const handleSolicitudCreada = (nuevaOrden) => {
-    setOrdenActivaId(nuevaOrden.id);
-    cargarDatos();
-  };
-
   return (
     <div className="app-shell client-shell">
       <header className="topbar">
@@ -221,13 +215,6 @@ export default function PanelCliente({ perfil }) {
             <p className="welcome-description">Seguimiento completo del estado de tu motor.</p>
           </div>
           <div className="welcome-mark" aria-hidden="true"><Wrench size={24} /></div>
-        </section>
-
-        <section className="client-request-section">
-          <SolicitudClienteForm
-            perfil={perfil}
-            onSolicitudCreada={handleSolicitudCreada}
-          />
         </section>
 
         {cargando ? (

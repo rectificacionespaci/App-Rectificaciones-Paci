@@ -2,15 +2,22 @@ import { useState } from 'react';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
-export default function Login() {
+const limpiarUrlRecuperacion = () => {
+  window.history.replaceState({}, document.title, window.location.pathname);
+};
+
+export default function Login({ esRecuperacion = false, onRecuperacionFinalizada }) {
   const [modo, setModo] = useState('ingreso');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmarPassword, setConfirmarPassword] = useState('');
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
   const [error, setError] = useState(null);
   const [mensaje, setMensaje] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [passwordActualizada, setPasswordActualizada] = useState(false);
+  const modoActual = esRecuperacion ? 'restablecer' : modo;
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -18,7 +25,10 @@ export default function Login() {
     setError(null);
     setMensaje(null);
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
     if (error) setError(error.message);
     setLoading(false);
   };
@@ -30,7 +40,7 @@ export default function Login() {
     setMensaje(null);
 
     const { data, error: errorRegistro } = await supabase.auth.signUp({
-      email,
+      email: email.trim().toLowerCase(),
       password,
       options: {
         data: { nombre: nombre.trim(), telefono: telefono.trim() },
@@ -38,6 +48,14 @@ export default function Login() {
     });
 
     if (errorRegistro) {
+      if (
+        errorRegistro.code === 'user_already_exists' ||
+        /already registered|already exists/i.test(errorRegistro.message)
+      ) {
+        setError('Ya existe una cuenta con ese correo. Inicia sesión o recupera la contraseña.');
+        setLoading(false);
+        return;
+      }
       const mensajeError =
         errorRegistro.status === 429 || /rate limit/i.test(errorRegistro.message)
           ? 'Se enviaron demasiadas solicitudes de registro. Esperá unos minutos antes de intentar nuevamente.'
@@ -47,10 +65,16 @@ export default function Login() {
       return;
     }
 
+    if (data.user?.identities && data.user.identities.length === 0) {
+      setError('Ya existe una cuenta con ese correo. Inicia sesión o recupera la contraseña.');
+      setLoading(false);
+      return;
+    }
+
     if (data.user && data.session) {
       const { error: errorPerfil } = await supabase.from('usuarios').insert({
         id: data.user.id,
-        email,
+        email: email.trim().toLowerCase(),
         nombre: nombre.trim(),
         telefono: telefono.trim() || null,
         rol: 'cliente',
@@ -69,6 +93,73 @@ export default function Login() {
         : 'Revisa tu correo para confirmar la cuenta antes de iniciar sesión.',
     );
     setLoading(false);
+  };
+
+  const handleRecuperarPassword = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    setMensaje(null);
+
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      email.trim().toLowerCase(),
+      { redirectTo: window.location.origin },
+    );
+
+    if (error) {
+      setError(error.message);
+    } else {
+      setMensaje(
+        'Si el correo está asociado a una cuenta, recibirás instrucciones para restablecer la contraseña.',
+      );
+    }
+    setLoading(false);
+  };
+
+  const handleCambiarPassword = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    setMensaje(null);
+
+    if (password.length < 6) {
+      setError('La contraseña debe tener al menos 6 caracteres.');
+      setLoading(false);
+      return;
+    }
+    if (password !== confirmarPassword) {
+      setError('Las contraseñas no coinciden.');
+      setLoading(false);
+      return;
+    }
+
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) {
+      setError(error.message);
+    } else {
+      limpiarUrlRecuperacion();
+      setPasswordActualizada(true);
+      setMensaje('Tu contraseña se actualizó correctamente.');
+    }
+    setLoading(false);
+  };
+
+  const handleSubmit = (e) => {
+    if (modoActual === 'ingreso') return handleLogin(e);
+    if (modoActual === 'registro') return handleRegistro(e);
+    if (modoActual === 'recuperar') return handleRecuperarPassword(e);
+    return handleCambiarPassword(e);
+  };
+
+  const volverAlIngreso = () => {
+    setModo('ingreso');
+    setError(null);
+    setMensaje(null);
+    setPasswordActualizada(false);
+    if (esRecuperacion && typeof onRecuperacionFinalizada === 'function') {
+      limpiarUrlRecuperacion();
+      onRecuperacionFinalizada();
+    }
   };
 
   return (
@@ -99,49 +190,101 @@ export default function Login() {
             <LockKeyhole size={20} />
           </div>
           <p className="eyebrow">
-            {modo === 'ingreso' ? 'PORTAL DE CLIENTES Y PERSONAL' : 'NUEVA CUENTA'}
+            {modoActual === 'ingreso'
+              ? 'PORTAL DE CLIENTES Y PERSONAL'
+              : modoActual === 'registro'
+                ? 'NUEVA CUENTA'
+                : modoActual === 'recuperar'
+                  ? 'RECUPERACIÓN DE CUENTA'
+                  : 'RESTABLECER CONTRASEÑA'}
           </p>
-          <h2>{modo === 'ingreso' ? 'Bienvenido' : 'Crear cuenta'}</h2>
+          <h2>
+            {modoActual === 'ingreso'
+              ? 'Bienvenido'
+              : modoActual === 'registro'
+                ? 'Crear cuenta'
+                : modoActual === 'recuperar'
+                  ? 'Recuperar contraseña'
+                  : passwordActualizada
+                    ? 'Contraseña actualizada'
+                    : 'Nueva contraseña'}
+          </h2>
           <p className="auth-description">
-            {modo === 'ingreso'
+            {modoActual === 'ingreso'
               ? 'Ingresá para seguir tu reparación o administrar el taller.'
-              : 'Registrate para consultar el avance de tu motor.'}
+              : modoActual === 'registro'
+                ? 'Registrate para consultar el avance de tu motor.'
+                : modoActual === 'recuperar'
+                  ? 'Te enviaremos instrucciones al correo asociado a tu cuenta.'
+                  : passwordActualizada
+                    ? 'Ya puedes continuar al portal con tu nueva contraseña.'
+                    : 'Ingresa y confirma tu nueva contraseña.'}
           </p>
 
-          <div className="auth-tabs" role="tablist" aria-label="Opciones de acceso">
-            <button
-              type="button"
-              className={modo === 'ingreso' ? 'is-active' : ''}
-              onClick={() => {
-                setModo('ingreso');
-                setError(null);
-                setMensaje(null);
-              }}
-              role="tab"
-              aria-selected={modo === 'ingreso'}
-            >
-              Iniciar sesión
-            </button>
-            <button
-              type="button"
-              className={modo === 'registro' ? 'is-active' : ''}
-              onClick={() => {
-                setModo('registro');
-                setError(null);
-                setMensaje(null);
-              }}
-              role="tab"
-              aria-selected={modo === 'registro'}
-            >
-              Registrarme
-            </button>
-          </div>
+          {modoActual === 'ingreso' || modoActual === 'registro' ? (
+            <div className="auth-tabs" role="tablist" aria-label="Opciones de acceso">
+              <button
+                type="button"
+                className={modoActual === 'ingreso' ? 'is-active' : ''}
+                onClick={() => {
+                  setModo('ingreso');
+                  setError(null);
+                  setMensaje(null);
+                }}
+                role="tab"
+                aria-selected={modoActual === 'ingreso'}
+              >
+                Iniciar sesión
+              </button>
+              <button
+                type="button"
+                className={modoActual === 'registro' ? 'is-active' : ''}
+                onClick={() => {
+                  setModo('registro');
+                  setError(null);
+                  setMensaje(null);
+                }}
+                role="tab"
+                aria-selected={modoActual === 'registro'}
+              >
+                Registrarme
+              </button>
+            </div>
+          ) : (
+            !passwordActualizada && (
+              <button
+                className="auth-inline-action auth-back-action"
+                onClick={volverAlIngreso}
+                type="button"
+              >
+                Volver a iniciar sesión
+              </button>
+            )
+          )}
 
-          <form
-            onSubmit={modo === 'ingreso' ? handleLogin : handleRegistro}
-            className="auth-form"
-          >
-            {modo === 'registro' && (
+          {modoActual === 'restablecer' && passwordActualizada ? (
+            <>
+              {mensaje && (
+                <div className="message message-success" role="status">
+                  {mensaje}
+                </div>
+              )}
+              <button
+                className="button button-primary auth-submit"
+                onClick={() => {
+                  setModo('ingreso');
+                  setPasswordActualizada(false);
+                  onRecuperacionFinalizada?.();
+                }}
+                type="button"
+              >
+                <span>Continuar al portal</span>
+                <ArrowRight size={17} />
+              </button>
+            </>
+          ) : (
+            <form onSubmit={handleSubmit} className="auth-form">
+              {modoActual === 'registro' && (
               <div className="auth-registration-grid">
                 <div className="form-field">
                   <label className="form-label" htmlFor="register-name">Nombre y apellido</label>
@@ -170,60 +313,116 @@ export default function Login() {
                 </div>
               </div>
             )}
-            <div className="form-field">
-              <label className="form-label" htmlFor="login-email">
-                Correo electrónico
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                placeholder="nombre@taller.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="username"
-                required
-                className="form-control"
-              />
-            </div>
-            <div className="form-field">
-              <label className="form-label" htmlFor="login-password">
-                Contraseña
-              </label>
-              <input
-                id="login-password"
-                type="password"
-                placeholder="Ingresa tu contraseña"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-                className="form-control"
-              />
-            </div>
-            {error && (
-              <div className="message message-error" role="alert">
-                {error}
-              </div>
-            )}
-            {mensaje && (
-              <div className="message message-success" role="status">
-                {mensaje}
-              </div>
-            )}
-            <button type="submit" className="button button-primary auth-submit" disabled={loading}>
-              <span>
-                {loading
-                  ? (modo === 'ingreso' ? 'Ingresando...' : 'Creando cuenta...')
-                  : (modo === 'ingreso' ? 'Iniciar sesión' : 'Crear cuenta')}
-              </span>
-              {!loading && <ArrowRight size={17} />}
-            </button>
-          </form>
+              {modoActual !== 'restablecer' && (
+                <div className="form-field">
+                  <label className="form-label" htmlFor="login-email">
+                    Correo electrónico
+                  </label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    placeholder="nombre@taller.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    required
+                    className="form-control"
+                  />
+                </div>
+              )}
+              {(modoActual === 'ingreso' || modoActual === 'registro') && (
+                <div className="form-field">
+                  <label className="form-label" htmlFor="login-password">
+                    Contraseña
+                  </label>
+                  <input
+                    id="login-password"
+                    type="password"
+                    placeholder="Ingresa tu contraseña"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete={modoActual === 'registro' ? 'new-password' : 'current-password'}
+                    required
+                    className="form-control"
+                  />
+                </div>
+              )}
+              {modoActual === 'restablecer' && (
+                <>
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="new-password">Nueva contraseña</label>
+                    <input
+                      id="new-password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="new-password"
+                      minLength={6}
+                      required
+                      className="form-control"
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="confirm-password">Confirmar contraseña</label>
+                    <input
+                      id="confirm-password"
+                      type="password"
+                      value={confirmarPassword}
+                      onChange={(e) => setConfirmarPassword(e.target.value)}
+                      autoComplete="new-password"
+                      minLength={6}
+                      required
+                      className="form-control"
+                    />
+                  </div>
+                </>
+              )}
+              {modoActual === 'ingreso' && (
+                <button
+                  className="auth-inline-action"
+                  onClick={() => {
+                    setModo('recuperar');
+                    setError(null);
+                    setMensaje(null);
+                  }}
+                  type="button"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              )}
+              {error && (
+                <div className="message message-error" role="alert">
+                  {error}
+                </div>
+              )}
+              {mensaje && (
+                <div className="message message-success" role="status">
+                  {mensaje}
+                </div>
+              )}
+              <button type="submit" className="button button-primary auth-submit" disabled={loading}>
+                <span>
+                  {loading
+                    ? 'Procesando...'
+                    : modoActual === 'ingreso'
+                      ? 'Iniciar sesión'
+                      : modoActual === 'registro'
+                        ? 'Crear cuenta'
+                        : modoActual === 'recuperar'
+                          ? 'Enviar enlace de recuperación'
+                          : 'Actualizar contraseña'}
+                </span>
+                {!loading && <ArrowRight size={17} />}
+              </button>
+            </form>
+          )}
 
-          <p className="auth-note">
-            Si tienes problemas para ingresar, comunícate con el administrador
-            del taller.
-          </p>
+          {modoActual !== 'restablecer' && (
+            <p className="auth-note">
+              Si tienes problemas para ingresar, comunícate con el administrador
+              del taller.
+            </p>
+          )}
         </div>
       </section>
       <footer className="auth-footer">Paci e Hijos · Rectificadora de motores</footer>

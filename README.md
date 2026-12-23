@@ -2,6 +2,12 @@
 
 Portal de clientes y panel interno para gestionar órdenes de trabajo de una rectificadora de motores.
 
+## Documentación funcional
+
+Consulta [Funcionalidades de la aplicación y base de datos](./docs/funcionalidades-app-y-base-de-datos.md)
+para ver los perfiles, flujos, tablas, relaciones y políticas de seguridad
+documentados.
+
 ## Desarrollo local
 
 1. Copia `.env.example` a `.env` y completa las credenciales públicas del proyecto Supabase.
