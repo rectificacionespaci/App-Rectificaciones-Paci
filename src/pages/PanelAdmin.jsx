@@ -63,6 +63,7 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
   const [ordenes, setOrdenes] = useState([]);
   const [ordenEditar, setOrdenEditar] = useState(null);
   const [clienteParaEditar, setClienteParaEditar] = useState(null);
+  const [clienteEdicionOrdenId, setClienteEdicionOrdenId] = useState(null);
   const [mensajeOrdenActualizada, setMensajeOrdenActualizada] = useState(null);
   const [busquedaOrdenForm, setBusquedaOrdenForm] = useState(BUSQUEDA_ORDEN_INICIAL);
   const [criteriosBusquedaOrden, setCriteriosBusquedaOrden] = useState(BUSQUEDA_ORDEN_INICIAL);
@@ -330,6 +331,7 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
 
   const handleClienteActualizado = () => {
     setClienteParaEditar(null);
+    setClienteEdicionOrdenId(null);
     recargarOrdenes();
   };
 
@@ -344,14 +346,82 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
   const editarOrden = (orden) => {
     setMensajeOrdenActualizada(null);
     setClienteParaEditar(null);
+    setClienteEdicionOrdenId(null);
     setOrdenEditar(orden);
     setOrdenExpandidaId(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const editarCliente = (cliente) => {
+  const editarCliente = async (orden) => {
     setOrdenEditar(null);
-    setClienteParaEditar(cliente);
+    setClienteParaEditar(null);
+    setClienteEdicionOrdenId(null);
+    const usuarioId = orden.cliente_id || orden.cliente?.id || null;
+    let cuenta = orden.cliente || null;
+    let ficha = orden.cliente_ficha || null;
+
+    if (!cuenta && usuarioId) {
+      const { data, error } = await supabase
+        .from('usuarios')
+        .select('id, nombre, email, telefono')
+        .eq('id', usuarioId)
+        .maybeSingle();
+      if (error) {
+        console.error('Error cargando la cuenta del cliente:', error);
+        window.alert(`No se pudo cargar la cuenta del cliente: ${error.message}`);
+        return;
+      }
+      cuenta = data;
+    }
+
+    if (!ficha && usuarioId) {
+      const { data, error } = await supabase
+        .from('clientes_taller')
+        .select('*')
+        .eq('usuario_id', usuarioId)
+        .maybeSingle();
+      if (error) {
+        console.error('Error buscando la ficha del cliente:', error);
+        window.alert(`No se pudo buscar la ficha del cliente: ${error.message}`);
+        return;
+      }
+      ficha = data;
+    }
+
+    const email = (ficha?.email || cuenta?.email || '').trim().toLowerCase();
+    if (!ficha && email) {
+      const patron = email.replace(/[\\%_]/g, '\\$&');
+      const { data, error } = await supabase
+        .from('clientes_taller')
+        .select('*')
+        .ilike('email', patron)
+        .maybeSingle();
+      if (error) {
+        console.error('Error buscando la ficha del cliente por correo:', error);
+        window.alert(`No se pudo buscar la ficha del cliente: ${error.message}`);
+        return;
+      }
+      ficha = data;
+    }
+
+    if (!ficha) {
+      ficha = {
+        tipo_cliente: null,
+        usuario_id: usuarioId,
+        nombre: cuenta?.nombre || orden.cliente_nombre || '',
+        email,
+        telefono: cuenta?.telefono || orden.cliente_telefono || '',
+      };
+    } else if (
+      !ficha.usuario_id &&
+      usuarioId &&
+      ficha.email?.toLowerCase() === email.toLowerCase()
+    ) {
+      ficha = { ...ficha, usuario_id: usuarioId };
+    }
+
+    setClienteParaEditar(ficha);
+    setClienteEdicionOrdenId(orden.id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -778,13 +848,16 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
             </div>
           )}
           <NuevaOrdenForm
-            key={`${ordenEditar?.id || 'nueva-orden'}-${clienteParaEditar?.id || 'sin-cliente-edit'}`}
+            key={`${ordenEditar?.id || 'nueva-orden'}-${clienteEdicionOrdenId || 'sin-cliente-edit'}`}
             ordenEditar={ordenEditar}
             clienteParaEditar={clienteParaEditar}
             onOrdenCreada={handleOrdenCreada}
             onOrdenActualizada={handleOrdenActualizada}
             onClienteActualizado={handleClienteActualizado}
-            onCancelarEdicionCliente={() => setClienteParaEditar(null)}
+            onCancelarEdicionCliente={() => {
+              setClienteParaEditar(null);
+              setClienteEdicionOrdenId(null);
+            }}
             onCancelarEdicion={() => setOrdenEditar(null)}
           />
         </section>
@@ -937,6 +1010,15 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
                             >
                               {fichaCliente?.tipo_cliente || 'sin clasificar'}
                             </span>
+                            <button
+                              className="button button-edit client-edit-button"
+                              onClick={() => editarCliente(orden)}
+                              type="button"
+                              aria-label={`${fichaCliente?.tipo_cliente ? 'Editar' : 'Clasificar'} cliente ${nombreCliente}`}
+                            >
+                              <Pencil size={15} />
+                              <span>{fichaCliente?.tipo_cliente ? 'Editar cliente' : 'Clasificar cliente'}</span>
+                            </button>
                             <span className="cell-secondary">
                               {documentoCliente || 'DNI/CUIT pendiente'}
                             </span>
@@ -978,17 +1060,6 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
                             </select>
                           </td>
                           <td className="order-actions">
-                            {fichaCliente?.id && (
-                              <button
-                                className="button button-edit"
-                                onClick={() => editarCliente(fichaCliente)}
-                                type="button"
-                                aria-label={`Editar ficha de ${nombreCliente}`}
-                              >
-                                <Pencil size={15} />
-                                <span>Editar cliente</span>
-                              </button>
-                            )}
                             <button
                               className="button button-edit"
                               onClick={() => editarOrden(orden)}

@@ -52,8 +52,9 @@ solicitar un enlace de recuperación por correo y definir una nueva contraseña.
    Al marcarla como entregada, se actualiza la fecha de entrega real.
 7. Despliegue de la galería y carga de fotos “Antes” o “Después”, con nota
    opcional.
-8. Consulta de la ficha vigente y acceso a “Editar cliente” desde cada orden
-   para clasificarla como particular o empresa y completar sus datos.
+8. Consulta de la ficha vigente y acceso desde cada orden a “Clasificar cliente”
+   o “Editar cliente” para clasificarla como particular o empresa y completar
+   sus datos, incluso si la orden aún no tiene una ficha enlazada.
 9. Visualización de datos del cliente cuando está disponible la relación con
    `usuarios`; el listado tiene una consulta alternativa sin esa relación.
 10. Resumen configurable desde el icono de la llave, con tarjetas de órdenes

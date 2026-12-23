@@ -136,6 +136,7 @@ export default function NuevaOrdenForm({
   const [errorCuentasCliente, setErrorCuentasCliente] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const clienteEnEdicion = Boolean(clienteParaEditar || clienteEditandoId);
 
   useEffect(() => {
     let vigente = true;
@@ -380,7 +381,7 @@ export default function NuevaOrdenForm({
       tipo: 'ok',
       texto: 'Ficha del cliente guardada.',
     });
-    if (clienteEditandoId && typeof onClienteActualizado === 'function') {
+    if (clienteEnEdicion && typeof onClienteActualizado === 'function') {
       onClienteActualizado(data);
     }
   };
@@ -480,11 +481,11 @@ export default function NuevaOrdenForm({
     <form className="client-editor panel" onSubmit={guardarCliente}>
       <div className="form-heading">
         <span className="form-heading-icon">
-          {clienteEditandoId ? <Pencil size={18} /> : <UserPlus size={18} />}
+          {clienteEnEdicion ? <Pencil size={18} /> : <UserPlus size={18} />}
         </span>
         <div>
           <p className="eyebrow">FICHA DEL CLIENTE</p>
-          <h2>{clienteEditandoId ? 'Editar cliente' : 'Registrar cliente'}</h2>
+          <h2>{clienteEnEdicion ? 'Editar cliente' : 'Registrar cliente'}</h2>
         </div>
       </div>
 

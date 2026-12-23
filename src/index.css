@@ -819,6 +819,10 @@ a {
   color: #8d4b0d;
 }
 
+.client-edit-button {
+  margin-top: 7px;
+}
+
 .cell-secondary {
   margin-top: 4px;
   color: #858991;
