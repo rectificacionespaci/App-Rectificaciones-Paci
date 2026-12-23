@@ -34,10 +34,40 @@ create table if not exists public.clientes_taller (
   )
 );
 
+with cuentas_cliente as (
+  select
+    usuario.id,
+    usuario.nombre,
+    usuario.email,
+    usuario.telefono,
+    row_number() over (
+      partition by nullif(lower(trim(coalesce(usuario.email, ''))), '')
+      order by usuario.id
+    ) as prioridad_email
+  from public.usuarios usuario
+  where usuario.rol = 'cliente'
+)
 insert into public.clientes_taller (usuario_id, nombre, email, telefono)
-select id, nombre, email, telefono
-from public.usuarios
-where rol = 'cliente'
+select cuenta.id, cuenta.nombre, cuenta.email, cuenta.telefono
+from cuentas_cliente cuenta
+where (
+    nullif(trim(coalesce(cuenta.email, '')), '') is null
+    or cuenta.prioridad_email = 1
+  )
+  and not exists (
+    select 1
+    from public.clientes_taller ficha
+    where ficha.usuario_id = cuenta.id
+  )
+  and (
+    nullif(trim(coalesce(cuenta.email, '')), '') is null
+    or not exists (
+      select 1
+      from public.clientes_taller ficha
+      where lower(trim(coalesce(ficha.email, ''))) =
+        lower(trim(cuenta.email))
+    )
+  )
 on conflict (usuario_id) do nothing;
 
 create or replace function public.crear_ficha_cliente_portal()
@@ -47,10 +77,20 @@ security definer
 set search_path = public
 as $$
 begin
-  if new.rol = 'cliente' then
-    insert into public.clientes_taller (usuario_id, nombre, email, telefono)
-    values (new.id, new.nombre, new.email, new.telefono)
-    on conflict (usuario_id) do nothing;
+  if new.rol = 'cliente'
+    and not exists (
+      select 1
+      from public.clientes_taller ficha
+      where lower(trim(ficha.email)) = lower(trim(coalesce(new.email, '')))
+        and trim(coalesce(new.email, '')) <> ''
+    ) then
+    begin
+      insert into public.clientes_taller (usuario_id, nombre, email, telefono)
+      values (new.id, new.nombre, new.email, new.telefono)
+      on conflict (usuario_id) do nothing;
+    exception when unique_violation then
+      null;
+    end;
   end if;
   return new;
 end;
