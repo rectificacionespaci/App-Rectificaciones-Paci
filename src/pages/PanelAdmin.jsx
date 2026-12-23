@@ -9,9 +9,11 @@ import {
   Plus,
   Search,
   Trash2,
+  Users,
   Wrench,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import AdministrarUsuarios from '../components/AdministrarUsuarios';
 import NuevaOrdenForm from '../components/NuevaOrdenForm';
 import FotosOrden from '../components/FotosOrden';
 
@@ -657,6 +659,23 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
                 <span className="module-card-status">Disponible</span>
               </button>
 
+              {perfil?.rol === 'admin' && (
+                <button
+                  className="module-card"
+                  onClick={() => setModuloActivo('usuarios')}
+                  type="button"
+                >
+                  <span className="module-card-icon module-card-icon-active">
+                    <Users size={22} />
+                  </span>
+                  <span className="module-card-copy">
+                    <strong>Usuarios y roles</strong>
+                    <span>Administra el acceso de usuarios registrados.</span>
+                  </span>
+                  <span className="module-card-status">Disponible</span>
+                </button>
+              )}
+
               {modulos.map((modulo) => (
                 <article
                   className="module-card"
@@ -1107,6 +1126,31 @@ export default function PanelAdmin({ perfil, onCerrarSesion }) {
           <span>Paci e Hijos · Rectificadora de motores</span>
           <span>Gestión de órdenes de trabajo</span>
         </footer>
+          </>
+        ) : moduloActivo === 'usuarios' && perfil?.rol === 'admin' ? (
+          <>
+            <section className="welcome-row">
+              <div>
+                <p className="eyebrow">ADMINISTRACIÓN</p>
+                <h1>Usuarios y roles</h1>
+                <p className="welcome-description">
+                  Gestiona los permisos de acceso del personal y los clientes registrados.
+                </p>
+              </div>
+              <button
+                className="button button-quiet"
+                onClick={volverAlMenuPrincipal}
+                type="button"
+              >
+                <ArrowLeft size={17} />
+                <span>Volver a módulos</span>
+              </button>
+            </section>
+            <AdministrarUsuarios usuarioActualId={perfil.id} />
+            <footer className="dashboard-footer">
+              <span>Paci e Hijos · Rectificadora de motores</span>
+              <span>Administración de usuarios</span>
+            </footer>
           </>
         ) : (
           <section className="module-placeholder">

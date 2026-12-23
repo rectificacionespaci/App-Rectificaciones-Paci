@@ -14,7 +14,7 @@ inferidas aquí.
 
 - **Administrador (`admin`)**: accede al panel interno, registra órdenes para
   clientes existentes, actualiza estados, gestiona las fotos y crea módulos
-  para el panel.
+  para el panel; puede asignar el rol `admin` a otros usuarios registrados.
 - **Operario (`operario`)**: utiliza el panel interno y las funciones de taller
   habilitadas por las políticas de la base.
 - **Cliente (`cliente`)**: se registra y consulta el avance, las novedades y
@@ -219,7 +219,9 @@ Las migraciones habilitan RLS y documentan políticas para estos casos:
 
 - **Perfiles**: cada usuario autenticado puede leer su propio perfil e insertar
   su perfil inicial solo con rol `cliente`. El personal de taller puede leer
-  perfiles mediante la función `public.es_personal_taller()`.
+  perfiles mediante la función `public.es_personal_taller()`. Solo los
+  administradores pueden promover otros perfiles mediante la función
+  `public.promover_usuario_a_admin()`.
 - **Módulos de gestión**: el personal de taller puede leer los módulos y solo
   los perfiles `admin` pueden crear y eliminar módulos, mediante RLS.
 - **Órdenes del cliente**: el cliente puede leer sus órdenes, pero no crearlas,
